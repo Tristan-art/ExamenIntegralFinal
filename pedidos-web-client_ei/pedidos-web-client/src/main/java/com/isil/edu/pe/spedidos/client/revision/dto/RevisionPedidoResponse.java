@@ -1,4 +1,14 @@
 package com.isil.edu.pe.spedidos.client.revision.dto;
 
-public class RevisionPedidoResponse {
-}
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record RevisionPedidoResponse(
+        long pedidoId,
+        String cliente,
+        String productoCodigo,
+        BigDecimal total,
+        boolean revisado,
+        String observacion,
+        LocalDateTime fechaRevision
+) { }
