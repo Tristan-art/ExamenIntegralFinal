@@ -14,11 +14,21 @@ spring:
       server:
         webmvc:
           routes:
-            - id: pedidos
+            - id: pedidos-lectura-y-creacion
               uri: lb://pedidos-service
               predicates:
                 - Path=/api/v1/pedidos
                 - Method=GET,POST
+            - id: pedidos-precio
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos/{pedidoId}/precio
+                - Method=PUT
+            - id: pedidos-registro-revision
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos/{pedidoId}/revisiones
+                - Method=POST
             - id: reportes
               uri: lb://pedidos-reportes-service
               predicates:
@@ -42,3 +52,17 @@ spring:
                 - Method=GET
               filters:
                 - SetPath=/inventario-service/api/inventario/productos/codigo/{codigo}/stock
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    healthcheck:
+      enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
