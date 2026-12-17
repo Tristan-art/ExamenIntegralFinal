@@ -20,49 +20,53 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-  @Bean
-  public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
-    return httpSecurity.authorizeHttpRequests(auth -> auth
-            .requestMatchers("/assets/**").permitAll()
-            .requestMatchers("/actuator/health", "/actuator/health/**")
-              .hasAnyRole("OPERADOR", "CONSULTA")
-            .requestMatchers("/actuator/**").hasRole("OPERADOR")
-            .requestMatchers(HttpMethod.POST, "/pedidos")
-              .hasAnyRole("OPERADOR")
-            .requestMatchers(HttpMethod.GET, "/pedidos")
-              .hasAnyRole("OPERADOR", "CONSULTA")
-            .requestMatchers(HttpMethod.GET, "/reportes/pedidos", "/reportes/pedidos/**")
-              .hasAnyRole("OPERADOR", "CONSULTA")
-            .anyRequest().authenticated()
-        )
-        .formLogin(Customizer.withDefaults())
-        .logout(Customizer.withDefaults())
-        .build();
-  }
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+        return httpSecurity.authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/assets/**").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**")
+                        .hasAnyRole("OPERADOR", "CONSULTA")
+                        .requestMatchers("/actuator/**").hasRole("OPERADOR")
+                        .requestMatchers(HttpMethod.POST, "/pedidos")
+                        .hasAnyRole("OPERADOR")
+                        .requestMatchers(HttpMethod.POST, "/supervision/pedidos/**")
+                        .hasRole("OPERADOR")
+                        .requestMatchers(HttpMethod.GET, "/pedidos")
+                        .hasAnyRole("OPERADOR", "CONSULTA")
+                        .requestMatchers(HttpMethod.GET, "/reportes/pedidos", "/reportes/pedidos/**")
+                        .hasAnyRole("OPERADOR", "CONSULTA")
+                        .requestMatchers(HttpMethod.GET, "/supervision/pedidos", "/supervision/pedidos/**")
+                        .hasAnyRole("OPERADOR", "CONSULTA")
+                        .anyRequest().authenticated()
+                )
+                .formLogin(Customizer.withDefaults())
+                .logout(Customizer.withDefaults())
+                .build();
+    }
 
-  @Bean
-  public PasswordEncoder passwordEncoder() {
-    return new BCryptPasswordEncoder();
-  }
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
 
-  @Bean
-  public UserDetailsService userDetailsService(
-      PasswordEncoder encoder,
-      @Value("${demo.security.operador-password}")
-      String operadorPassword,
-      @Value("${demo.security.consulta-password}")
-      String consultaPassword) {
+    @Bean
+    public UserDetailsService userDetailsService(
+            PasswordEncoder encoder,
+            @Value("${demo.security.operador-password}")
+            String operadorPassword,
+            @Value("${demo.security.consulta-password}")
+            String consultaPassword) {
 
-    UserDetails operador = User.withUsername("operador")
-        .password(encoder.encode(operadorPassword))
-        .roles("OPERADOR")
-        .build();
-    UserDetails consulta = User.withUsername("consulta")
-        .password(encoder.encode(consultaPassword))
-        .roles("CONSULTA")
-        .build();
+        UserDetails operador = User.withUsername("operador")
+                .password(encoder.encode(operadorPassword))
+                .roles("OPERADOR")
+                .build();
+        UserDetails consulta = User.withUsername("consulta")
+                .password(encoder.encode(consultaPassword))
+                .roles("CONSULTA")
+                .build();
 
-    return new InMemoryUserDetailsManager(operador, consulta);
-  }
+        return new InMemoryUserDetailsManager(operador, consulta);
+    }
 
 }
