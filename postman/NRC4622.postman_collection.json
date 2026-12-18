@@ -1,0 +1,524 @@
+{
+  "info": {
+    "name": "EI NRC 4622 - Pedidos y reportes",
+    "description": "Smoke tests locales del Gateway, pedidos, revisiones y reportes. Ejecutar solo en una instalación desechable: la creación consume inventario.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Health del Gateway",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/actuator/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Gateway responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Health indica UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Listar pedidos",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/pedidos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Listado responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Listado es un arreglo JSON', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Crear pedido de demostración",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cliente\": \"{{clienteDemo}}\",\n  \"productoCodigo\": \"TEC-001\",\n  \"cantidad\": 1\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseGateway}}/api/v1/pedidos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Pedido creado con 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Respuesta incluye id y total', function () {",
+              "  const pedido = pm.response.json();",
+              "  pm.expect(pedido.id).to.be.a('number');",
+              "  pm.expect(pedido.total).to.exist;",
+              "  pm.expect(pedido.revisado).to.eql(false);",
+              "  pm.environment.set('pedidoId', pedido.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Actualizar precio (transacción local)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"precioUnitario\": 125.00\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/precio"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Actualización responde 204', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Consultar revisiones (red interna)",
+      "request": {
+        "method": "GET",
+        "url": "{{pedidosServiceUrl}}/internal/v1/pedidos/{{pedidoId}}/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Historial responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Historial contiene el precio nuevo', function () {",
+              "  const revisiones = pm.response.json();",
+              "  pm.expect(revisiones).to.be.an('array').that.is.not.empty;",
+              "  pm.expect(Number(revisiones[revisiones.length - 1].precioUnitarioNuevo)).to.eql(125);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Filtrar pedidos por cliente",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/reportes?cliente={{clienteDemo}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Reporte por cliente responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Respuesta es una lista JSON', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Resumen de pedidos",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/reportes/estadisticas/resumen"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Resumen responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Resumen contiene contadores', function () {",
+              "  const resumen = pm.response.json();",
+              "  pm.expect(resumen.totalPedidos).to.be.a('number');",
+              "  pm.expect(resumen.totalUnidades).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Productos más vendidos",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/reportes/estadisticas/productos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Productos responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Productos es una lista JSON', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Catálogo de inventario vía Gateway",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/inventario/productos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Catálogo responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Catálogo es una lista JSON', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Consultar stock por código",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/inventario/productos/codigo/TEC-001/stock"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Stock responde 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Gateway no publica reservas",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cantidad\": 1\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseGateway}}/api/v1/inventario/productos/codigo/TEC-001/reservas"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('La reserva no tiene ruta pública en Gateway', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Gateway no publica rutas internas",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/internal/v1/pedidos/{{pedidoId}}/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Las rutas internas no se enrutan públicamente', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Registrar revisión de pedido",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"{{observacionRevision}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Revisión registrada con 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Respuesta confirma pedido revisado', function () {",
+              "  const revision = pm.response.json();",
+              "  pm.expect(revision.pedidoId).to.eql(Number(pm.environment.get('pedidoId')));",
+              "  pm.expect(revision.revisado).to.eql(true);",
+              "  pm.expect(revision.observacion).to.eql(pm.variables.get('observacionRevision'));",
+              "  pm.expect(revision.fechaRevision).to.exist;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Rechazar revisión duplicada",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Segunda revisión\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Una revisión duplicada responde 409', function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 - Rechazar observación vacía",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"   \"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Observación vacía responde 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 - Pedido inexistente al revisar",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Prueba de inexistente\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseGateway}}/api/v1/pedidos/9223372036854775807/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Pedido inexistente responde 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 - Consultar revisiones por estado (red interna)",
+      "request": {
+        "method": "GET",
+        "url": "{{pedidosServiceUrl}}/api/v1/pedidos/revisiones?estado=REVISADO"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Filtro interno responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Listado filtrado contiene el pedido revisado', function () {",
+              "  const revisiones = pm.response.json();",
+              "  const revision = revisiones.find(function (r) { return r.pedidoId === Number(pm.environment.get('pedidoId')); });",
+              "  pm.expect(revision).to.exist;",
+              "  pm.expect(revision.cliente).to.eql(pm.environment.get('clienteDemo'));",
+              "  pm.expect(revision.productoCodigo).to.eql('TEC-001');",
+              "  pm.expect(Number(revision.total)).to.be.greaterThan(0);",
+              "  pm.expect(revision.revisado).to.eql(true);",
+              "  pm.expect(revision.observacion).to.eql(pm.variables.get('observacionRevision'));",
+              "  pm.expect(revision.fechaRevision).to.exist;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 - Reporte público de revisiones",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/reportes/revisiones?estado=REVISADO"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Reporte de revisiones responde 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Reporte contiene la observación registrada', function () {",
+              "  const revisiones = pm.response.json();",
+              "  const revision = revisiones.find(function (r) { return r.pedidoId === Number(pm.environment.get('pedidoId')); });",
+              "  pm.expect(revision).to.exist;",
+              "  pm.expect(revision.cliente).to.eql(pm.environment.get('clienteDemo'));",
+              "  pm.expect(revision.productoCodigo).to.eql('TEC-001');",
+              "  pm.expect(revision.revisado).to.eql(true);",
+              "  pm.expect(revision.observacion).to.eql(pm.variables.get('observacionRevision'));",
+              "  pm.expect(revision.fechaRevision).to.exist;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 - Estadísticas públicas de revisiones",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/reportes/estadisticas/revisiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estadísticas de revisiones responden 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Resumen incluye porcentaje y contadores de revisión', function () {",
+              "  const resumen = pm.response.json();",
+              "  pm.expect(resumen.totalRevisados).to.be.a('number');",
+              "  pm.expect(resumen.totalPendientes).to.be.a('number');",
+              "  pm.expect(resumen.porcentajeRevisado).to.be.a('number');",
+              "  pm.expect(resumen.totalPedidos).to.eql(resumen.totalRevisados + resumen.totalPendientes);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 - Gateway no publica filtro interno de revisiones",
+      "request": {
+        "method": "GET",
+        "url": "{{baseGateway}}/api/v1/pedidos/revisiones?estado=REVISADO"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('El filtro de revisiones solo está disponible en la red interna', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+        ]
+    },
+    {
+      "name": "21 - Rechazar estado inválido en Pedidos",
+            "request": {
+              "method": "GET",
+              "url": "{{pedidosServiceUrl}}/api/v1/pedidos/revisiones?estado=INVALIDO"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Estado inválido en Pedidos responde 400', function () { pm.response.to.have.status(400); });"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "22 - Rechazar estado inválido en Reportes",
+            "request": {
+              "method": "GET",
+              "url": "{{baseGateway}}/api/v1/reportes/revisiones?estado=INVALIDO"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Estado inválido en Reportes responde 400', function () { pm.response.to.have.status(400); });"
+                  ]
+                }
+              }
+            ]
+          }
+  ],
+  "variable": [
+    { "key": "baseGateway", "value": "http://localhost:18080" },
+    { "key": "pedidosServiceUrl", "value": "http://localhost:8085" },
+    { "key": "clienteDemo", "value": "Demo-NRC4622" },
+    { "key": "observacionRevision", "value": "Pedido verificado para la entrega EI" }
+  ]
+}
