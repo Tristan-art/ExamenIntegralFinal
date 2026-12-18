@@ -4,13 +4,13 @@ import com.isil.edu.pe.pedidos.reportes.exception.PedidoServicioNoDisponibleExce
 import com.isil.edu.pe.pedidos.reportes.service.domain.Pedido;
 import com.isil.edu.pe.pedidos.reportes.service.domain.RevisionPedido;
 import java.util.List;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.RestClientException;
 
 @Component
 public class PedidoInternoRestClient implements PedidoInternoClient {
@@ -27,59 +27,43 @@ public class PedidoInternoRestClient implements PedidoInternoClient {
 
   @Override
   public List<Pedido> listarPedidos() {
-    return consultar("/internal/v1/pedidos");
+    return consultar("No fue posible consultar pedidos-service.", () -> restClient.get()
+        .uri(baseUrl + "/internal/v1/pedidos")
+        .retrieve()
+        .body(new ParameterizedTypeReference<List<Pedido>>() { }));
   }
 
   @Override
   public List<Pedido> buscarPorCliente(String cliente) {
-    try {
-      List<Pedido> pedidos = restClient.get()
-          .uri(baseUrl + "/internal/v1/pedidos?cliente={cliente}", cliente)
-          .retrieve()
-          .body(new ParameterizedTypeReference<>() { });
-      if (pedidos == null) {
-        throw new PedidoServicioNoDisponibleException(
-            "pedidos-service devolvió una respuesta vacía.");
-      }
-      return pedidos;
-    } catch (RestClientResponseException | ResourceAccessException e) {
-      throw new PedidoServicioNoDisponibleException(
-          "No fue posible consultar pedidos-service.", e);
-    }
+    return consultar("No fue posible consultar pedidos-service.", () -> restClient.get()
+        .uri(baseUrl + "/internal/v1/pedidos?cliente={cliente}", cliente)
+        .retrieve()
+        .body(new ParameterizedTypeReference<List<Pedido>>() { }));
   }
 
   @Override
   public List<RevisionPedido> listarRevisiones(String estado) {
-    try {
-      List<RevisionPedido> revisiones = restClient.get()
-          .uri(baseUrl + "/api/v1/pedidos/revisiones?estado={estado}", estado)
-          .retrieve()
-          .body(new ParameterizedTypeReference<>() { });
-      if (revisiones == null) {
-        throw new PedidoServicioNoDisponibleException(
-            "pedidos-service devolvió una respuesta vacía.");
-      }
-      return revisiones;
-    } catch (RestClientResponseException | ResourceAccessException e) {
-      throw new PedidoServicioNoDisponibleException(
-          "No fue posible consultar las revisiones en pedidos-service.", e);
-    }
+    return consultar("No fue posible consultar las revisiones en pedidos-service.", () -> restClient.get()
+        .uri(baseUrl + "/api/v1/pedidos/revisiones?estado={estado}", estado)
+        .retrieve()
+        .body(new ParameterizedTypeReference<List<RevisionPedido>>() { }));
   }
 
-  private List<Pedido> consultar(String uri) {
+  /**
+   * Hace la llamada a Pedidos y convierte cualquier falla en "servicio no disponible" (503):
+   * error HTTP, conexión rechazada o timeout (RestClientException), o Eureka sin instancias
+   * de pedidos-service (el balanceador lanza IllegalStateException).
+   */
+  private <T> List<T> consultar(String mensaje, Supplier<List<T>> llamada) {
+    List<T> resultado;
     try {
-      List<Pedido> pedidos = restClient.get()
-          .uri(baseUrl + uri)
-          .retrieve()
-          .body(new ParameterizedTypeReference<>() { });
-      if (pedidos == null) {
-        throw new PedidoServicioNoDisponibleException(
-            "pedidos-service devolvió una respuesta vacía.");
-      }
-      return pedidos;
-    } catch (RestClientResponseException | ResourceAccessException e) {
-      throw new PedidoServicioNoDisponibleException(
-          "No fue posible consultar pedidos-service.", e);
+      resultado = llamada.get();
+    } catch (RestClientException | IllegalStateException e) {
+      throw new PedidoServicioNoDisponibleException(mensaje, e);
     }
+    if (resultado == null) {
+      throw new PedidoServicioNoDisponibleException("pedidos-service devolvió una respuesta vacía.");
+    }
+    return resultado;
   }
 }
