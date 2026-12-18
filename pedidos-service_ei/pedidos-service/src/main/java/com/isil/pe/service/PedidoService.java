@@ -182,4 +182,6 @@ public interface PedidoService {
    */
   List<Pedido> listarPedidos();
 
+  List<Pedido> buscarPorCliente(String cliente);
+
 }

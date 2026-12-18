@@ -91,4 +91,6 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
    */
   List<Pedido> findAllByOrderByIdDesc();
 
+  List<Pedido> findByClienteContainingIgnoreCaseOrderByIdDesc(String cliente);
+
 }

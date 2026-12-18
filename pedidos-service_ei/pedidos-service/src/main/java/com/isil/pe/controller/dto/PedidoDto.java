@@ -5,9 +5,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record PedidoDto(Long id, String cliente, String productoCodigo, String productoNombre,
-                        BigDecimal precioUnitario, int cantidad, BigDecimal total, LocalDateTime fecha) {
+                        BigDecimal precioUnitario, int cantidad, BigDecimal total, LocalDateTime fecha,
+                        boolean revisado) {
  public static PedidoDto from(Pedido p) {
     return new PedidoDto(p.getId(), p.getCliente(), p.getProductoCodigo(), p.getProductoNombre(), p.getPrecioUnitario(),
-        p.getCantidad(), p.getTotal(), p.getFecha());
+        p.getCantidad(), p.getTotal(), p.getFecha(), p.isRevisado());
   }
 }

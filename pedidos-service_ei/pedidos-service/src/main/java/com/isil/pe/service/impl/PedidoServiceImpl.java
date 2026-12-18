@@ -191,6 +191,15 @@ public class PedidoServiceImpl implements PedidoService {
     return pedidoRepository.findAllByOrderByIdDesc();
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public List<Pedido> buscarPorCliente(String cliente) {
+    if (cliente == null || cliente.isBlank()) {
+      return List.of();
+    }
+    return pedidoRepository.findByClienteContainingIgnoreCaseOrderByIdDesc(cliente.trim());
+  }
+
   /**
    * Valida los datos mínimos necesarios para registrar un pedido.
    *
