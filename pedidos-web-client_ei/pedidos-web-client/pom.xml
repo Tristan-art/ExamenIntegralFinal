@@ -24,7 +24,7 @@
 	<artifactId>pedidos-web-client</artifactId>
 	<version>4.0.0-SNAPSHOT</version>
 
-	<name>sistema-pedidos-springboot</name>
+	<name>pedidos-web-client</name>
 
 	<description>
 		Migración académica del Sistema de Pedidos
@@ -113,12 +113,6 @@
 			<scope>test</scope>
 		</dependency>
 
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <version>1.18.48</version>
-            <scope>provided</scope>
-        </dependency>
 	</dependencies>
 	<build>
 		<finalName>sistema-pedidos-springboot</finalName>
