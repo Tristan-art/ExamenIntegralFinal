@@ -5,6 +5,8 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import com.isil.edu.pe.pedidos.reportes.controller.dto.PedidoResponse;
 import com.isil.edu.pe.pedidos.reportes.controller.dto.ProductoVendidoDto;
 import com.isil.edu.pe.pedidos.reportes.controller.dto.ResumenPedidosDto;
+import com.isil.edu.pe.pedidos.reportes.controller.dto.RevisionPedidoDto;
+import com.isil.edu.pe.pedidos.reportes.controller.dto.ResumenRevisionesDto;
 import com.isil.edu.pe.pedidos.reportes.service.PedidoReporteService;
 import java.util.List;
 import org.springframework.hateoas.CollectionModel;
@@ -70,6 +72,21 @@ public class PedidoReporteController {
         .stream()
         .map(ProductoVendidoDto::from)
         .toList();
+  }
+
+  @GetMapping(value = "/revisiones", produces = MediaType.APPLICATION_JSON_VALUE)
+  public List<RevisionPedidoDto> listarRevisiones(
+      @RequestParam(defaultValue = "TODOS") String estado) {
+    return reporteService.listarRevisiones(estado)
+        .stream()
+        .map(RevisionPedidoDto::from)
+        .toList();
+  }
+
+  @GetMapping(value = "/estadisticas/revisiones", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ResumenRevisionesDto> obtenerResumenRevisiones() {
+    return ResponseEntity.ok(
+        ResumenRevisionesDto.from(reporteService.obtenerResumenRevisiones()));
   }
 
 }

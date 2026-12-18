@@ -14,4 +14,12 @@ public class ApiExceptionHandler {
     problem.setTitle("Pedido no encontrado");
     return problem;
   }
+
+  @ExceptionHandler(PedidoServicioNoDisponibleException.class)
+  public ProblemDetail pedidoServicioNoDisponible(PedidoServicioNoDisponibleException e) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        HttpStatus.SERVICE_UNAVAILABLE, "No se pudo consultar la fuente de pedidos.");
+    problem.setTitle("Servicio de pedidos no disponible");
+    return problem;
+  }
 }
