@@ -22,6 +22,7 @@ public class V3__adopt_xampp_revision_schema extends BaseJavaMigration {
   public void migrate(Context context) throws Exception {
     Connection connection = context.getConnection();
     Map<String, Set<String>> columnsByTable = readColumns(connection);
+    ensurePedidoWithRevisado(connection, columnsByTable.get("pedido"));
     Set<String> priceColumns = columnsByTable.get("pedido_revision");
     boolean legacyReviews = false;
 
@@ -72,6 +73,31 @@ public class V3__adopt_xampp_revision_schema extends BaseJavaMigration {
               WHERE actual.pedido_id = anterior.pedido_id
           )
           """);
+    }
+  }
+
+  /**
+   * Con baseline-version=2 una base existente se salta V2. En la base del laboratorio S15
+   * la tabla pedido no tiene "revisado", así que aquí se completa lo que hacía V2.
+   */
+  private void ensurePedidoWithRevisado(Connection connection, Set<String> pedidoColumns)
+      throws SQLException {
+    if (pedidoColumns == null) {
+      execute(connection, """
+          CREATE TABLE pedido (
+              id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              cliente VARCHAR(120) NOT NULL,
+              producto_codigo VARCHAR(30) NOT NULL,
+              producto_nombre VARCHAR(120) NOT NULL,
+              precio_unitario DECIMAL(12, 2) NOT NULL,
+              cantidad INT NOT NULL,
+              total DECIMAL(12, 2) NOT NULL,
+              fecha TIMESTAMP NOT NULL,
+              revisado BOOLEAN NOT NULL DEFAULT FALSE
+          )
+          """);
+    } else if (!pedidoColumns.contains("revisado")) {
+      execute(connection, "ALTER TABLE pedido ADD COLUMN revisado BOOLEAN NOT NULL DEFAULT FALSE");
     }
   }
 
